@@ -15,6 +15,13 @@
   pago, registrar en la cuenta, salidas, gastos de comisión y casos de ayuda. Candado C-CAMARA-1 (se pone en rojo
   si una casilla queda sin cámara). Guía en Docs «take-photo». La app de celular la toma sola (es la web adentro).
 
+## Dinero (1 dic 2026)
+
+- [x] Doble toque: la misma captura ya no entra dos veces en la misma cuenta (lo frena la base). Candado
+  C-DOBLE-TOQUE-1, en vivo. Informe en `docs/REVISION-DOBLE-CONTEO.md`.
+- [ ] La app vieja (Windoce Hub) tiene el mismo hueco: se arregla en su propia sesión (pasado a Gerencia).
+- [ ] 👤 Autorizar leer la base de Windoce Hub para traer el historial a la app nueva (así la gente se cambia).
+
 ## Tiendas
 
 - [ ] 👤 **Apple (iPhone) — RECHAZADA el 3 nov 2026, 11:58 am, por 4.3 Spam y 4.2.6** (mismo minuto que otras
