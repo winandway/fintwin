@@ -254,3 +254,12 @@ ALTER TABLE cuentas ADD COLUMN clave_validar_en INTEGER;
 -- 13 nov 2026: tipo de pago que elige quien paga en el link (Zelle, bolívares, dólares…).
 -- Guarda la clave del tipo, o «otro:<lo que escribió>». Opcional.
 ALTER TABLE comprobantes ADD COLUMN tipo_pago TEXT;
+
+-- 1 dic 2026, candado C-DOBLE-TOQUE-1: en la MISMA cuenta, la misma captura (o el mismo número de
+-- confirmación) no puede estar dos veces viva. Lo frena la base, no solo la revisión previa: así un
+-- doble toque o dos envíos cruzados no duplican el total. Entre cuentas distintas sigue valiendo
+-- «Aceptar igual». Comprobado antes de crearlo: no había repetidas vivas en ninguna cuenta.
+CREATE UNIQUE INDEX IF NOT EXISTS comprobantes_cuenta_archivo_unico
+  ON comprobantes (cuenta_id, archivo_hash) WHERE tipo = 'ingreso' AND archivo_hash IS NOT NULL AND estado <> 'rechazado';
+CREATE UNIQUE INDEX IF NOT EXISTS comprobantes_cuenta_confirmacion_unica
+  ON comprobantes (cuenta_id, confirmacion_norm) WHERE tipo = 'ingreso' AND confirmacion_norm IS NOT NULL AND estado <> 'rechazado';
