@@ -82,19 +82,26 @@ export async function subirCaptura(ctx: Ctx): Promise<Response> {
   const id = newId();
   const clave = `comprobantes/${cuenta.id}/${id}.${archivo.ext}`;
   await ctx.env.BUCKET.put(clave, archivo.bytes, { httpMetadata: { contentType: archivo.mime } });
-  await ctx.env.DB.batch([
-    ctx.env.DB.prepare(
-      `INSERT INTO comprobantes (id, cuenta_id, subido_por, tipo, estado, monto_cent, confirmacion, confirmacion_norm,
-         ${SQL_COLUMNAS_LECTURA}, notas, lectura, via, archivo_clave, archivo_hash, archivo_tipo, creado_en, tipo_pago)
-       VALUES (?, ?, ?, 'ingreso', 'pendiente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'link', ?, ?, ?, ?, ?)`,
-    ).bind(
-      id, cuenta.id, u.id, montoCent, confirmacion, norm, ...columnasLectura(lectura ? l : { ...l, estado: 'failed' }),
-      textoCorto(form.get('nota'), 300), lectura ? 'ia' : 'manual', clave, archivo.hash, archivo.mime, ctx.now, tipoPago,
-    ),
-    ctx.env.DB.prepare(
-      'INSERT INTO beneficiarios (usuario_id, cuenta_id, agregado_en) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
-    ).bind(u.id, cuenta.id, ctx.now),
-  ]);
+  try {
+    await ctx.env.DB.batch([
+      ctx.env.DB.prepare(
+        `INSERT INTO comprobantes (id, cuenta_id, subido_por, tipo, estado, monto_cent, confirmacion, confirmacion_norm,
+           ${SQL_COLUMNAS_LECTURA}, notas, lectura, via, archivo_clave, archivo_hash, archivo_tipo, creado_en, tipo_pago)
+         VALUES (?, ?, ?, 'ingreso', 'pendiente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'link', ?, ?, ?, ?, ?)`,
+      ).bind(
+        id, cuenta.id, u.id, montoCent, confirmacion, norm, ...columnasLectura(lectura ? l : { ...l, estado: 'failed' }),
+        textoCorto(form.get('nota'), 300), lectura ? 'ia' : 'manual', clave, archivo.hash, archivo.mime, ctx.now, tipoPago,
+      ),
+      ctx.env.DB.prepare(
+        'INSERT INTO beneficiarios (usuario_id, cuenta_id, agregado_en) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+      ).bind(u.id, cuenta.id, ctx.now),
+    ]);
+  } catch (e) {
+    // Doble toque o dos envíos cruzados: la base ya tiene esta captura viva en la cuenta (C-DOBLE-TOQUE-1).
+    await ctx.env.BUCKET.delete(clave);
+    if (String(e).includes('UNIQUE')) throw new HttpError(409, 'comprobante_repetido');
+    throw e;
+  }
   await avisarCapturaNueva(ctx.env, cuenta, montoCent, u.nombre, ctx.now);
   return json({ ok: true, id, lectura: { ...l, monto_cent: montoCent, confirmacion, modo: lectura ? 'ia' : 'manual' }, tipo_pago: tipoPago }, 201);
 }

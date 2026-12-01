@@ -157,17 +157,24 @@ export async function registrarEnCuenta(ctx: Ctx): Promise<Response> {
   const id = newId();
   const clave = `comprobantes/${m.cuenta_id}/${id}.${archivo.ext}`;
   await ctx.env.BUCKET.put(clave, archivo.bytes, { httpMetadata: { contentType: archivo.mime } });
-  await ctx.env.DB.prepare(
-    `INSERT INTO comprobantes (id, cuenta_id, subido_por, tipo, estado, monto_cent, confirmacion, confirmacion_norm,
-       ${SQL_COLUMNAS_LECTURA}, notas, lectura, via, archivo_clave, archivo_hash, archivo_tipo, creado_en)
-     VALUES (?, ?, ?, 'ingreso', 'pendiente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cuenta', ?, ?, ?, ?)`,
-  )
-    .bind(
-      id, m.cuenta_id, u.id, montoCent, confirmacion, normalizarConfirmacion(confirmacion),
-      ...columnasLectura(lectura ?? { ...LECTURA_VACIA }), textoCorto(form.get('notas'), 300), lectura ? 'ia' : 'manual',
-      clave, archivo.hash, archivo.mime, ctx.now,
+  try {
+    await ctx.env.DB.prepare(
+      `INSERT INTO comprobantes (id, cuenta_id, subido_por, tipo, estado, monto_cent, confirmacion, confirmacion_norm,
+         ${SQL_COLUMNAS_LECTURA}, notas, lectura, via, archivo_clave, archivo_hash, archivo_tipo, creado_en)
+       VALUES (?, ?, ?, 'ingreso', 'pendiente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cuenta', ?, ?, ?, ?)`,
     )
-    .run();
+      .bind(
+        id, m.cuenta_id, u.id, montoCent, confirmacion, normalizarConfirmacion(confirmacion),
+        ...columnasLectura(lectura ?? { ...LECTURA_VACIA }), textoCorto(form.get('notas'), 300), lectura ? 'ia' : 'manual',
+        clave, archivo.hash, archivo.mime, ctx.now,
+      )
+      .run();
+  } catch (e) {
+    // Doble toque o dos envíos cruzados: la base ya tiene esta captura viva en la cuenta (C-DOBLE-TOQUE-1).
+    await ctx.env.BUCKET.delete(clave);
+    if (String(e).includes('UNIQUE')) throw new HttpError(409, 'repetida_misma_cuenta', { historial: await historialDeUso(ctx.env, archivo.hash, confirmacion, u.id) });
+    throw e;
+  }
   await avisarCapturaNueva(ctx.env, { id: m.cuenta_id, nombre: m.nombre }, montoCent, u.nombre, ctx.now);
   return json({ ok: true, id }, 201);
 }

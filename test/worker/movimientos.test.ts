@@ -189,3 +189,57 @@ describe('periodos, clientes y link', () => {
     expect((await w.call('POST', `/datos/pagar/${slug}/subir`, { cookie: cliente, form: w.captura({ monto: '10' }) })).status).toBe(201);
   });
 });
+
+// Candado C-DOBLE-TOQUE-1 (1 dic 2026): en la app vieja, tocar «Aceptar» dos veces registró el mismo pago
+// dos veces y el total quedó inflado. Aquí la BASE no deja entrar dos veces la misma captura en la misma
+// cuenta, aunque los dos envíos lleguen a la vez y los dos pasen la revisión previa.
+describe('doble toque al registrar', () => {
+  // Guardar la imagen tarda (como en la nube): los dos envíos pasan la revisión previa antes de que
+  // cualquiera de los dos llegue a la base. Así se cruzan de verdad, como en un doble toque real.
+  function guardadoLento(w: Awaited<ReturnType<typeof escenario>>['w']) {
+    const b = w.bucket as unknown as { put: (...a: unknown[]) => Promise<void> };
+    const original = b.put.bind(b);
+    b.put = async (...a: unknown[]) => {
+      await new Promise((r) => setTimeout(r, 30));
+      return original(...a);
+    };
+  }
+
+  it('dos envíos simultáneos de la misma captura en la cuenta: entra uno solo', async () => {
+    const { w, dueno, id } = await escenario();
+    guardadoLento(w);
+    const [a, b] = await Promise.all([
+      w.call('POST', `/datos/cuentas/${id}/comprobantes`, { cookie: dueno, form: w.captura({ monto: '275' }, img(9)) }),
+      w.call('POST', `/datos/cuentas/${id}/comprobantes`, { cookie: dueno, form: w.captura({ monto: '275' }, img(9)) }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect([a.data.error, b.data.error]).toContain('repetida_misma_cuenta');
+    const m = await w.call('GET', `/datos/cuentas/${id}/movimientos?periodo=todo`, { cookie: dueno });
+    expect(m.data.movimientos).toHaveLength(1);
+    expect(m.data.pendientes).toBe(1);
+  });
+
+  it('dos envíos simultáneos por el link de pago: entra uno solo', async () => {
+    const { w, dueno, id } = await escenario();
+    const slug = (await w.call('GET', `/datos/cuentas/${id}`, { cookie: dueno })).data.cuenta.link_slug as string;
+    const cliente = await w.usuario('cliente@example.com', 'Cliente');
+    guardadoLento(w);
+    const [a, b] = await Promise.all([
+      w.call('POST', `/datos/pagar/${slug}/subir`, { cookie: cliente, form: w.captura({ monto: '275' }, img(8)) }),
+      w.call('POST', `/datos/pagar/${slug}/subir`, { cookie: cliente, form: w.captura({ monto: '275' }, img(8)) }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const m = await w.call('GET', `/datos/cuentas/${id}/movimientos?periodo=todo`, { cookie: dueno });
+    expect(m.data.movimientos).toHaveLength(1);
+  });
+
+  it('aprobar dos veces el mismo comprobante no lo suma dos veces', async () => {
+    const { w, dueno, id } = await escenario();
+    const r = await w.call('POST', `/datos/cuentas/${id}/comprobantes`, { cookie: dueno, form: w.captura({ monto: '275' }, img(7)) });
+    const aprobar = () => w.call('POST', `/datos/cuentas/${id}/revisar`, { cookie: dueno, body: { ids: [r.data.id], accion: 'aprobar', pin: '1234' } });
+    const [x, y] = await Promise.all([aprobar(), aprobar()]);
+    expect([x.data.hechos.length, y.data.hechos.length].sort()).toEqual([0, 1]);
+    const m = await w.call('GET', `/datos/cuentas/${id}/movimientos?periodo=todo`, { cookie: dueno });
+    expect(m.data.cifras.bruto_cent).toBe(27500);
+  });
+});
