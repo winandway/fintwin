@@ -66,3 +66,26 @@ en la vieja. Mientras se siga usando la vieja, el hueco del doble toque sigue ab
    datos reales de dinero: se hace con el visto bueno de Richard.
 3. **Pasar el historial de la vieja a la nueva**, para que la gente se cambie sin empezar de cero. Es leer la base
    de otro proyecto: necesita la autorización de Richard nombrando Windoce Hub.
+
+## 5. Cruce con las cuentas de la administradora (1 dic 2026, 10:13 am)
+
+**Lo que ella dice (WhatsApp):** saldo 10.090 − retiro 10.009 − retiro 25 = 56; más el último pago de 275 = 331.
+
+**Lo que muestra la app vieja (cuenta Bley Ferretería, diciembre):** saldo disponible 439,85 (neto tras comisiones y
+retiros, todo el histórico); bruto del mes 1.011,64; comisión 3 % 30,35; debitado 10.034; cancelados 0.
+
+**El cruce:**
+
+- **Los retiros cuadran:** 10.009 + 25 = 10.034, igual a lo «debitado». Por ahí no se pierde nada.
+- **Su cuenta no descuenta la comisión del 3 %.** La app suma cada pago ya sin la comisión: 275 entra como 266,75.
+  Con esa regla, lo esperado es 56 + 266,75 = **322,75**, no 331.
+- **La app muestra 439,85: sobran 117,10 netos** (unos 120,72 antes de la comisión).
+- **No es el 275 contado dos veces.** Si se hubiera sumado dos veces, sobrarían 266,75 y el saldo diría unos 589,50.
+  El segundo toque probablemente lo frenó la base vieja. El fallo del botón existe, pero no explica esta diferencia.
+- **Lo que sobra es otro movimiento de unos 120 dólares** que la app cuenta y la administradora no. Puede ser un pago
+  que se aprobó después de que ella vio los 10.090, uno que salió de «en espera», o uno repetido de otro monto. Para
+  saber cuál hay que ver la lista de movimientos de diciembre, con fecha y hora, desde el retiro de 10.009.
+
+**Cuentas usadas (para que cualquiera las repita):** saldo antes de diciembre = 439,85 − 981,29 + 10.034 = 9.492,56.
+Lo que ella vio como 10.090 implica 597,44 netos entrados antes del retiro. El resto de diciembre son 383,85 netos;
+ella reconoce solo 266,75 (el 275). La diferencia es 117,10.
